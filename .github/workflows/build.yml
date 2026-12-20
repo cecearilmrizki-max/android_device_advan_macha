@@ -17,7 +17,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git-core gnupg flex bison build-essential zip curl zlib1g-dev \
             libc6-dev-i386 x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev \
-            libxml2-utils xsltproc unzip fontconfig python3 python-is-python3 ccache repo
+            libxml2-utils xsltproc unzip fontconfig python3 python-is-python3 ccache repo cpio lz4
 
       - name: Setup Git Config
         run: |
@@ -44,19 +44,20 @@ jobs:
 
       - name: Pack TWRP Ramdisk into Stock vendor_boot.img
         run: |
-          mkdir -p ~/pack && cd ~/pack
-          cp ~/twrp/out/host/linux-x86/bin/magiskboot . 2>/dev/null || (
-            curl -sL "https://github.com/topjohnwu/Magisk/releases/download/v28.1/Magisk-v28.1.apk" -o magisk.apk
-            unzip -p magisk.apk lib/x86_64/libmagiskboot.so > magiskboot
-            chmod +x magiskboot
-          )
+          mkdir -p ~/pack/stock && cd ~/pack
+          curl -sL "https://github.com/topjohnwu/Magisk/releases/download/v28.1/Magisk-v28.1.apk" -o magisk.apk
+          unzip -p magisk.apk lib/x86_64/libmagiskboot.so > magiskboot
+          chmod +x magiskboot
+
           cp ~/twrp/device/advan/macha/prebuilt/stock_vendor_boot.img vendor_boot.img
-          cp ~/twrp/out/target/product/macha/recovery.img recovery.img
-          mkdir -p stock rec
           cd stock && ../magiskboot unpack ../vendor_boot.img
-          cd ../rec && ../magiskboot unpack ../recovery.img
-          cp ../rec/ramdisk.cpio ../stock/ramdisk.cpio
-          cd ../stock && ../magiskboot repack ../vendor_boot.img ~/twrp/out/target/product/macha/vendor_boot_twrp.img
+
+          # Kemas langsung folder recovery/root hasil build menjadi ramdisk.cpio
+          cd ~/twrp/out/target/product/macha/recovery/root
+          find . | cpio -o -H newc | lz4 -l -12 --favor-decSpeed > ~/pack/stock/ramdisk.cpio
+
+          cd ~/pack/stock && ../magiskboot repack ../vendor_boot.img ~/twrp/out/target/product/macha/vendor_boot_twrp.img
+          ls -lh ~/twrp/out/target/product/macha/vendor_boot_twrp.img
 
       - name: Upload Built vendor_boot.img
         uses: actions/upload-artifact@v4
