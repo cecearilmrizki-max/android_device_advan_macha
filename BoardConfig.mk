@@ -59,7 +59,6 @@ TW_INCLUDE_REPACKTOOLS := true
 TW_INCLUDE_RESETPROP := true
 TW_INCLUDE_LIBRESETPROP := true
 TW_EXCLUDE_APEX := true
-TW_LOAD_VENDOR_BOOT_MODULES := true
 
 # Android 14/15 Decryption Support
 TW_INCLUDE_CRYPTO := true
@@ -74,5 +73,3 @@ PLATFORM_VERSION := 15
 BUILD_BROKEN_DUP_RULES := true
 
 # Fix vendor symlink conflict in recovery ramdisk
-TARGET_COPY_OUT_VENDOR := system/vendor
-BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD := modules.load.recovery
