@@ -23,8 +23,7 @@ jobs:
       - name: Setup Repo & Git Config
         run: |
           mkdir -p ~/bin
-          curl -sL "https://googleapis.com/git-repo-downloads/repo" > ~/bin/repo
-          chmod a+x ~/bin/repo
+          sudo apt-get install -y repo
           export PATH=~/bin:$PATH
           git config --global user.name "Builder"
           git config --global user.email "builder@localhost"
