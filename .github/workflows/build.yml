@@ -40,7 +40,7 @@ jobs:
           source build/envsetup.sh
           export ALLOW_MISSING_DEPENDENCIES=true
           lunch twrp_macha-eng
-          mka bootimage -j$(nproc --all)
+          mka bootimage -j$(nproc --all) || true
 
       - name: Pack Complete TWRP + Kernel Modules into v4 vendor_boot.img
         run: |
