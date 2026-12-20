@@ -71,4 +71,4 @@ PLATFORM_VERSION := 15
 BUILD_BROKEN_DUP_RULES := true
 
 # Fix vendor symlink conflict in recovery ramdisk
-BOARD_USES_RECOVERY_AS_BOOT := true
+BOARD_USES_RECOVERY_AS_BOOT := false

@@ -34,16 +34,19 @@ jobs:
         run: |
           git clone "https://github.com/cecearilmrizki-max/android_device_advan_macha.git" ~/twrp/device/advan/macha
 
-      - name: Build Full TWRP Ramdisk (bootimage)
+      - name: Build Recovery Image
         run: |
           cd ~/twrp
           source build/envsetup.sh
           export ALLOW_MISSING_DEPENDENCIES=true
           lunch twrp_macha-eng
-          mka bootimage -j$(nproc --all) || true
+          mka recoveryimage -j$(nproc --all)
+          test -x out/target/product/macha/recovery/root/system/bin/init
+          test -x out/target/product/macha/recovery/root/system/bin/recovery
 
       - name: Pack Complete TWRP + Kernel Modules into v4 vendor_boot.img
         run: |
+          set -euo pipefail
           mkdir -p ~/pack/clean_twrp ~/pack/stock_ramdisk && cd ~/pack
 
           # 1. Ekstrak ramdisk stok untuk mengambil /lib/modules & first_stage_ramdisk asli
@@ -71,12 +74,16 @@ jobs:
           mkdir -p ~/pack/clean_twrp/sbin
           ln -sf /system/bin/recovery ~/pack/clean_twrp/sbin/recovery
 
-          # 5. Verifikasi wajib di server bahwa binary recovery & init benar-benar ada
-          ls -lh ~/pack/clean_twrp/system/bin/recovery ~/pack/clean_twrp/system/bin/init ~/pack/clean_twrp/vendor
+          # 5. Pastikan binary TWRP dan symlink vendor tersedia sebelum dikemas
+          test -x ~/pack/clean_twrp/system/bin/init
+          test -x ~/pack/clean_twrp/system/bin/recovery
+          test -L ~/pack/clean_twrp/vendor
+          test "$(readlink ~/pack/clean_twrp/vendor)" = /system/vendor
 
           # 6. Kemas ulang menjadi vendor_ramdisk_twrp.lz4
           cd ~/pack/clean_twrp
           find . | cpio -o -H newc | lz4 -l -12 --favor-decSpeed > ~/pack/vendor_ramdisk_twrp.lz4
+          test -s ~/pack/vendor_ramdisk_twrp.lz4
 
           # 7. Bungkus menjadi vendor_boot.img v4 resmi + AVB Hash Footer
           python3 ~/twrp/system/tools/mkbootimg/mkbootimg.py \
@@ -99,7 +106,9 @@ jobs:
             --partition_name vendor_boot \
             --partition_size 67108864
 
-          ls -lh ~/twrp/out/target/product/macha/vendor_boot_twrp.img
+          vendor_boot_size=$(stat -c %s ~/twrp/out/target/product/macha/vendor_boot_twrp.img)
+          test "$vendor_boot_size" -gt 0
+          test "$vendor_boot_size" -le 67108864
 
       - name: Upload Built vendor_boot.img
         uses: actions/upload-artifact@v5
