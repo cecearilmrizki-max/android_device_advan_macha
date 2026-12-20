@@ -23,7 +23,7 @@ jobs:
       - name: Setup Repo & Git Config
         run: |
           mkdir -p ~/bin
-          curl -sL https://googleapis.com > ~/bin/repo
+          curl -sL "https://https://googleapis.com/git-repo-downloads/repo" > ~/bin/repo
           chmod a+x ~/bin/repo
           export PATH=~/bin:$PATH
           git config --global user.name "Builder"
@@ -33,12 +33,12 @@ jobs:
         run: |
           export PATH=~/bin:$PATH
           mkdir -p ~/twrp && cd ~/twrp
-          repo init --depth=1 -u https://github.com -b twrp-12.1
+          repo init --depth=1 -u "https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git" -b twrp-12.1
           repo sync -j$(nproc --all) --force-sync --no-clone-bundle --no-tags
 
       - name: Clone Device Tree
         run: |
-          git clone https://github.com ~/twrp/device/advan/macha
+          git clone "https://github.com/cecearilmrizki-max/android_device_advan_macha.git" ~/twrp/device/advan/macha
 
       - name: Build Recovery (vendor_boot.img)
         run: |
