@@ -1,0 +1,48 @@
+import /vendor/etc/init/trustonic.rc
+import /vendor/etc/init/android.hardware.security.keymint-service.trustonic.rc
+import /vendor/etc/init/android.hardware.gatekeeper@1.0-service.rc
+
+on early-init
+    insmod /vendor/lib/modules/mtk-pmic-wrap.ko
+    insmod /vendor/lib/modules/spmi-mtk-pmif.ko
+    insmod /vendor/lib/modules/mt6363-regulator.ko
+    insmod /vendor/lib/modules/mt6369-regulator.ko
+    insmod /vendor/lib/modules/pinctrl-mtk-v2.ko
+    insmod /vendor/lib/modules/pinctrl-mt6855.ko
+    insmod /vendor/lib/modules/i2c-mt65xx.ko
+    insmod /vendor/lib/modules/spi-mt65xx.ko
+    insmod /vendor/lib/modules/ufs-mediatek-mod.ko
+    insmod /vendor/lib/modules/phy-mtk-ufs.ko
+    insmod /vendor/lib/modules/mediatek-drm.ko
+    insmod /vendor/lib/modules/panel-visionox-hc5622-dphy-cmd-120hz.ko
+    insmod /vendor/lib/modules/oled_driver.ko
+    insmod /vendor/lib/modules/focaltech_ft3681_spi.ko
+    insmod /vendor/lib/modules/mcDrvModule.ko
+    insmod /vendor/lib/modules/gz_trusty_mod.ko
+    insmod /vendor/lib/modules/rpmb-mtk.ko
+    insmod /vendor/lib/modules/mtk-kpd.ko
+    insmod /vendor/lib/modules/mtk-pmic-keys.ko
+    insmod /vendor/lib/modules/mt6375-charger.ko
+    insmod /vendor/lib/modules/mt6375-battery.ko
+
+on init
+    setprop sys.usb.configfs 1
+    setprop sys.usb.controller "musb-hdrc"
+    setprop sys.usb.ffs.aio_compat 1
+    export LD_LIBRARY_PATH /system/lib64:/vendor/lib64:/vendor/lib64/hw
+
+on fs
+    wait /dev/block/platform/soc/11270000.ufshci
+    symlink /dev/block/platform/soc/11270000.ufshci /dev/block/bootdevice
+    install_keyring
+
+on post-fs
+    start boot-hal-1-2
+    start mobicore
+    start vendor.keymint-trustonic
+    start vendor.gatekeeper-1-0
+
+on property:twrp.decrypt.done=true
+    stop vendor.keymint-trustonic
+    stop vendor.gatekeeper-1-0
+    stop mobicore
