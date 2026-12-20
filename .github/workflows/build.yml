@@ -54,13 +54,13 @@ jobs:
 
           # Kemas langsung folder recovery/root hasil build menjadi ramdisk.cpio
           cd ~/twrp/out/target/product/macha/recovery/root
-          find . | cpio -o -H newc | lz4 -l -12 --favor-decSpeed > ~/pack/stock/ramdisk.cpio
+          find . | cpio -o -H newc | lz4 -l -12 --favor-decSpeed > ~/pack/stock/vendor_ramdisk00.cpio
 
           cd ~/pack/stock && ../magiskboot repack ../vendor_boot.img ~/twrp/out/target/product/macha/vendor_boot_twrp.img
           ls -lh ~/twrp/out/target/product/macha/vendor_boot_twrp.img
 
       - name: Upload Built vendor_boot.img
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: TWRP-Advan-Macha-5G-vendor_boot
           path: ~/twrp/out/target/product/macha/vendor_boot_twrp.img
