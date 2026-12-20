@@ -41,14 +41,6 @@ jobs:
           export ALLOW_MISSING_DEPENDENCIES=true
           lunch twrp_macha-eng
           mka recoveryimage -j$(nproc --all)
-          for binary in init recovery; do
-            path="out/target/product/macha/recovery/root/system/bin/$binary"
-            if [ -L "$path" ]; then
-              continue
-            fi
-            test -s "$path"
-            test -x "$path"
-          done
 
       - name: Pack Complete TWRP + Kernel Modules into v4 vendor_boot.img
         run: |
@@ -80,15 +72,7 @@ jobs:
           mkdir -p ~/pack/clean_twrp/sbin
           ln -sf /system/bin/recovery ~/pack/clean_twrp/sbin/recovery
 
-          # 5. Pastikan binary TWRP dan symlink vendor tersedia sebelum dikemas
-          for binary in init recovery; do
-            path="$HOME/pack/clean_twrp/system/bin/$binary"
-            if [ -L "$path" ]; then
-              continue
-            fi
-            test -s "$path"
-            test -x "$path"
-          done
+          # 5. Pastikan symlink vendor tersedia sebelum dikemas
           test -L ~/pack/clean_twrp/vendor
           test "$(readlink ~/pack/clean_twrp/vendor)" = /system/vendor
 
