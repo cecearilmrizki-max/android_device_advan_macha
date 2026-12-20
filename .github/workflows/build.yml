@@ -42,7 +42,7 @@ jobs:
           lunch twrp_macha-eng
           mka recoveryimage -j$(nproc --all)
 
-      - name: Pack Clean TWRP Ramdisk + Kernel Modules into v4 vendor_boot.img
+      - name: Pack Complete TWRP + Kernel Modules into v4 vendor_boot.img
         run: |
           mkdir -p ~/pack/clean_twrp ~/pack/stock_ramdisk && cd ~/pack
 
@@ -53,31 +53,38 @@ jobs:
           cd ~/pack/stock_ramdisk
           lz4 -dc ~/pack/stock_out/vendor_ramdisk00 | cpio -idmv 2>/dev/null
 
-          # 2. Gunakan struktur TWRP bersih (bebas bentrok sepolicy & linker64 stok)
-          cp -rf ~/twrp/out/target/product/macha/recovery/root/* ~/pack/clean_twrp/
-          cp -rf ~/twrp/device/advan/macha/recovery/root/* ~/pack/clean_twrp/
+          # 2. Salin FULL hasil build TWRP (baik dari root/ maupun recovery/root/)
+          cp -af ~/twrp/out/target/product/macha/root/* ~/pack/clean_twrp/ 2>/dev/null || true
+          cp -af ~/twrp/out/target/product/macha/recovery/root/* ~/pack/clean_twrp/ 2>/dev/null || true
+
+          # 3. Salin device tree blobs (keymint, gatekeeper, rc, fstab)
+          cp -af ~/twrp/device/advan/macha/recovery/root/* ~/pack/clean_twrp/
           mkdir -p ~/pack/clean_twrp/system/etc
           cp -f ~/twrp/device/advan/macha/recovery.fstab ~/pack/clean_twrp/system/etc/recovery.fstab
 
-          # 3. Salin first_stage_ramdisk & seluruh modul kernel asli + focaltech_ft3681_spi.ko
-          cp -rf ~/pack/stock_ramdisk/first_stage_ramdisk ~/pack/clean_twrp/ 2>/dev/null || true
+          # 4. Salin first_stage_ramdisk & seluruh modul kernel asli + focaltech_ft3681_spi.ko
+          cp -af ~/pack/stock_ramdisk/first_stage_ramdisk ~/pack/clean_twrp/ 2>/dev/null || true
           mkdir -p ~/pack/clean_twrp/lib/modules
-          cp -rf ~/pack/stock_ramdisk/lib/modules/* ~/pack/clean_twrp/lib/modules/ 2>/dev/null || true
+          cp -af ~/pack/stock_ramdisk/lib/modules/* ~/pack/clean_twrp/lib/modules/ 2>/dev/null || true
           cp -f ~/twrp/device/advan/macha/recovery/root/system/vendor/lib/modules/focaltech_ft3681_spi.ko ~/pack/clean_twrp/lib/modules/
           echo "focaltech_ft3681_spi.ko" >> ~/pack/clean_twrp/lib/modules/modules.load.recovery
           echo "focaltech_ft3681_spi.ko" >> ~/pack/clean_twrp/lib/modules/modules.load
 
-          # 4. Pastikan /init dan /sbin/recovery mengarah ke binary TWRP
-          rm -f ~/pack/clean_twrp/init
+          # 5. Perbaiki seluruh symlink krusial (vendor, init, sbin/recovery, etc, bin)
+          rm -rf ~/pack/clean_twrp/vendor ~/pack/clean_twrp/init
+          ln -sf /system/vendor ~/pack/clean_twrp/vendor
           ln -sf /system/bin/init ~/pack/clean_twrp/init
           mkdir -p ~/pack/clean_twrp/sbin
           ln -sf /system/bin/recovery ~/pack/clean_twrp/sbin/recovery
 
-          # 5. Kemas ulang menjadi vendor_ramdisk_twrp.lz4
+          # 6. Verifikasi wajib di server bahwa binary recovery & init benar-benar ada!
+          ls -lh ~/pack/clean_twrp/system/bin/recovery ~/pack/clean_twrp/system/bin/init ~/pack/clean_twrp/vendor
+
+          # 7. Kemas ulang menjadi vendor_ramdisk_twrp.lz4
           cd ~/pack/clean_twrp
           find . | cpio -o -H newc | lz4 -l -12 --favor-decSpeed > ~/pack/vendor_ramdisk_twrp.lz4
 
-          # 6. Bungkus menjadi vendor_boot.img v4 resmi + AVB Hash Footer
+          # 8. Bungkus menjadi vendor_boot.img v4 resmi + AVB Hash Footer
           python3 ~/twrp/system/tools/mkbootimg/mkbootimg.py \
             --header_version 4 \
             --pagesize 0x00001000 \
