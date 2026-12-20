@@ -59,9 +59,8 @@ jobs:
 
           # 3. Timpa dengan seluruh file device tree kita (194 modul .ko, focaltech_ft3681_spi.ko, keymint, gatekeeper, rc, fstab)
           cp -rf ~/twrp/device/advan/macha/recovery/root/* ~/pack/merged/
-          mkdir -p ~/pack/merged/system/etc ~/pack/merged/etc
+          mkdir -p ~/pack/merged/system/etc
           cp -f ~/twrp/device/advan/macha/recovery.fstab ~/pack/merged/system/etc/recovery.fstab
-          cp -f ~/twrp/device/advan/macha/recovery.fstab ~/pack/merged/etc/recovery.fstab
 
           # 4. Pastikan symlink /sbin/recovery & /init mengarah ke TWRP
           mkdir -p ~/pack/merged/sbin
