@@ -1,35 +1,35 @@
-import /vendor/etc/init/trustonic.rc
-import /vendor/etc/init/android.hardware.security.keymint-service.trustonic.rc
-import /vendor/etc/init/android.hardware.gatekeeper@1.0-service.rc
+import /system/vendor/etc/init/trustonic.rc
+import /system/vendor/etc/init/android.hardware.security.keymint-service.trustonic.rc
+import /system/vendor/etc/init/android.hardware.gatekeeper@1.0-service.rc
 
 on early-init
-    insmod /vendor/lib/modules/mtk-pmic-wrap.ko
-    insmod /vendor/lib/modules/spmi-mtk-pmif.ko
-    insmod /vendor/lib/modules/mt6363-regulator.ko
-    insmod /vendor/lib/modules/mt6369-regulator.ko
-    insmod /vendor/lib/modules/pinctrl-mtk-v2.ko
-    insmod /vendor/lib/modules/pinctrl-mt6855.ko
-    insmod /vendor/lib/modules/i2c-mt65xx.ko
-    insmod /vendor/lib/modules/spi-mt65xx.ko
-    insmod /vendor/lib/modules/ufs-mediatek-mod.ko
-    insmod /vendor/lib/modules/phy-mtk-ufs.ko
-    insmod /vendor/lib/modules/mediatek-drm.ko
-    insmod /vendor/lib/modules/panel-visionox-hc5622-dphy-cmd-120hz.ko
-    insmod /vendor/lib/modules/oled_driver.ko
-    insmod /vendor/lib/modules/focaltech_ft3681_spi.ko
-    insmod /vendor/lib/modules/mcDrvModule.ko
-    insmod /vendor/lib/modules/gz_trusty_mod.ko
-    insmod /vendor/lib/modules/rpmb-mtk.ko
-    insmod /vendor/lib/modules/mtk-kpd.ko
-    insmod /vendor/lib/modules/mtk-pmic-keys.ko
-    insmod /vendor/lib/modules/mt6375-charger.ko
-    insmod /vendor/lib/modules/mt6375-battery.ko
+    insmod /system/vendor/lib/modules/mtk-pmic-wrap.ko
+    insmod /system/vendor/lib/modules/spmi-mtk-pmif.ko
+    insmod /system/vendor/lib/modules/mt6363-regulator.ko
+    insmod /system/vendor/lib/modules/mt6369-regulator.ko
+    insmod /system/vendor/lib/modules/pinctrl-mtk-v2.ko
+    insmod /system/vendor/lib/modules/pinctrl-mt6855.ko
+    insmod /system/vendor/lib/modules/i2c-mt65xx.ko
+    insmod /system/vendor/lib/modules/spi-mt65xx.ko
+    insmod /system/vendor/lib/modules/ufs-mediatek-mod.ko
+    insmod /system/vendor/lib/modules/phy-mtk-ufs.ko
+    insmod /system/vendor/lib/modules/mediatek-drm.ko
+    insmod /system/vendor/lib/modules/panel-visionox-hc5622-dphy-cmd-120hz.ko
+    insmod /system/vendor/lib/modules/oled_driver.ko
+    insmod /system/vendor/lib/modules/focaltech_ft3681_spi.ko
+    insmod /system/vendor/lib/modules/mcDrvModule.ko
+    insmod /system/vendor/lib/modules/gz_trusty_mod.ko
+    insmod /system/vendor/lib/modules/rpmb-mtk.ko
+    insmod /system/vendor/lib/modules/mtk-kpd.ko
+    insmod /system/vendor/lib/modules/mtk-pmic-keys.ko
+    insmod /system/vendor/lib/modules/mt6375-charger.ko
+    insmod /system/vendor/lib/modules/mt6375-battery.ko
 
 on init
     setprop sys.usb.configfs 1
     setprop sys.usb.controller "musb-hdrc"
     setprop sys.usb.ffs.aio_compat 1
-    export LD_LIBRARY_PATH /system/lib64:/vendor/lib64:/vendor/lib64/hw
+    export LD_LIBRARY_PATH /system/lib64:/system/vendor/lib64:/system/vendor/lib64/hw
 
 on fs
     wait /dev/block/platform/soc/11270000.ufshci
