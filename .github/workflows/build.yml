@@ -29,7 +29,7 @@ jobs:
           git config --global user.name "Builder"
           git config --global user.email "builder@localhost"
 
-      - name: Sync TWRP Minimal Manifest (Android 12.1 / 14+)
+      - name: Sync TWRP Minimal Manifest (Android 12.1)
         run: |
           export PATH=~/bin:$PATH
           mkdir -p ~/twrp && cd ~/twrp
@@ -38,7 +38,7 @@ jobs:
 
       - name: Clone Device Tree
         run: |
-          git clone https://github.com{{ github.repository }}.git ~/twrp/device/advan/macha
+          git clone https://github.com ~/twrp/device/advan/macha
 
       - name: Build Recovery (vendor_boot.img)
         run: |
