@@ -42,36 +42,41 @@ jobs:
           lunch twrp_macha-eng
           mka recoveryimage -j$(nproc --all)
 
-      - name: Pack Full TWRP + Stock Modules into v4 vendor_boot.img
+      - name: Inject TWRP into Stock vendor_boot Preserving First-Stage Init
         run: |
           mkdir -p ~/pack/merged && cd ~/pack
 
-          # 1. Ekstrak ramdisk asli Advan Macha sebagai fondasi (agar seluruh modul kernel & struktur sistem tetap utuh)
+          # 1. Ekstrak ramdisk asli Advan Macha sebagai fondasi utama
           python3 ~/twrp/system/tools/mkbootimg/unpack_bootimg.py \
             --boot_img ~/twrp/device/advan/macha/prebuilt/stock_vendor_boot.img \
             --out ~/pack/stock_out
           cd ~/pack/merged
           lz4 -dc ~/pack/stock_out/vendor_ramdisk00 | cpio -idmv 2>/dev/null
 
-          # 2. Timpa dengan seluruh hasil compile TWRP (system/bin/recovery, libs, res, dll.)
-          cp -rf ~/twrp/out/target/product/macha/recovery/root/* ~/pack/merged/ 2>/dev/null || true
-          cp -rf ~/twrp/out/target/product/macha/root/* ~/pack/merged/ 2>/dev/null || true
+          # 2. Amankan file inti first-stage init bawaan Advan agar TIDAK tertimpa
+          mkdir -p ~/pack/safe_stock
+          cp -a ~/pack/merged/init ~/pack/safe_stock/init 2>/dev/null || true
+          cp -a ~/pack/merged/first_stage_ramdisk ~/pack/safe_stock/ 2>/dev/null || true
 
-          # 3. Timpa dengan seluruh file device tree kita (194 modul .ko, focaltech_ft3681_spi.ko, keymint, gatekeeper, rc, fstab)
+          # 3. Salin hasil compile TWRP (system, sbin, res, twres, prop.default)
+          cp -rf ~/twrp/out/target/product/macha/recovery/root/* ~/pack/merged/ 2>/dev/null || true
+
+          # 4. Salin device tree blobs (modul touchscreen, keymint, gatekeeper, rc, fstab)
           cp -rf ~/twrp/device/advan/macha/recovery/root/* ~/pack/merged/
           mkdir -p ~/pack/merged/system/etc
           cp -f ~/twrp/device/advan/macha/recovery.fstab ~/pack/merged/system/etc/recovery.fstab
 
-          # 4. Pastikan symlink /sbin/recovery & /init mengarah ke TWRP
+          # 5. Kembalikan /init asli bawaan kernel 5.10 Advan!
+          cp -af ~/pack/safe_stock/init ~/pack/merged/init 2>/dev/null || true
+          cp -af ~/pack/safe_stock/first_stage_ramdisk ~/pack/merged/ 2>/dev/null || true
           mkdir -p ~/pack/merged/sbin
           ln -sf /system/bin/recovery ~/pack/merged/sbin/recovery
-          ln -sf /system/bin/init ~/pack/merged/init
 
-          # 5. Kemas ulang menjadi vendor_ramdisk_twrp.lz4
+          # 6. Kemas ulang menjadi vendor_ramdisk_twrp.lz4
           cd ~/pack/merged
           find . | cpio -o -H newc | lz4 -l -12 --favor-decSpeed > ~/pack/vendor_ramdisk_twrp.lz4
 
-          # 6. Bungkus menjadi vendor_boot.img v4 resmi memakai mkbootimg.py
+          # 7. Bungkus menjadi vendor_boot.img v4 resmi
           python3 ~/twrp/system/tools/mkbootimg/mkbootimg.py \
             --header_version 4 \
             --pagesize 0x00001000 \
@@ -87,8 +92,12 @@ jobs:
             --vendor_ramdisk_fragment ~/pack/vendor_ramdisk_twrp.lz4 \
             --vendor_boot ~/twrp/out/target/product/macha/vendor_boot_twrp.img
 
-          # 7. Genapkan ukuran ke 64MB (67108864 bytes)
-          truncate -s 67108864 ~/twrp/out/target/product/macha/vendor_boot_twrp.img
+          # 8. Tambahkan AVB Hash Footer kosong (agar bootloader tidak menolak ukuran/footer)
+          python3 ~/twrp/external/avb/avbtool.py add_hash_footer \
+            --image ~/twrp/out/target/product/macha/vendor_boot_twrp.img \
+            --partition_name vendor_boot \
+            --partition_size 67108864
+
           ls -lh ~/twrp/out/target/product/macha/vendor_boot_twrp.img
 
       - name: Upload Built vendor_boot.img
