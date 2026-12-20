@@ -11,26 +11,21 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           sudo apt-get clean
-          df -h
 
       - name: Install Dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y git-core gnupg flex bison build-essential zip curl zlib1g-dev \
             libc6-dev-i386 x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev \
-            libxml2-utils xsltproc unzip fontconfig python3 python-is-python3 ccache
+            libxml2-utils xsltproc unzip fontconfig python3 python-is-python3 ccache repo
 
-      - name: Setup Repo & Git Config
+      - name: Setup Git Config
         run: |
-          mkdir -p ~/bin
-          sudo apt-get install -y repo
-          export PATH=~/bin:$PATH
           git config --global user.name "Builder"
           git config --global user.email "builder@localhost"
 
       - name: Sync TWRP Minimal Manifest (Android 12.1)
         run: |
-          export PATH=~/bin:$PATH
           mkdir -p ~/twrp && cd ~/twrp
           repo init --depth=1 -u "https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git" -b twrp-12.1
           repo sync -j$(nproc --all) --force-sync --no-clone-bundle --no-tags
@@ -39,16 +34,32 @@ jobs:
         run: |
           git clone "https://github.com/cecearilmrizki-max/android_device_advan_macha.git" ~/twrp/device/advan/macha
 
-      - name: Build Recovery (vendor_boot.img)
+      - name: Build Recovery Image
         run: |
           cd ~/twrp
           source build/envsetup.sh
           export ALLOW_MISSING_DEPENDENCIES=true
           lunch twrp_macha-eng
-          mka vendorbootimage -j$(nproc --all)
+          mka recoveryimage -j$(nproc --all)
+
+      - name: Pack TWRP Ramdisk into Stock vendor_boot.img
+        run: |
+          mkdir -p ~/pack && cd ~/pack
+          cp ~/twrp/out/host/linux-x86/bin/magiskboot . 2>/dev/null || (
+            curl -sL "https://github.com/topjohnwu/Magisk/releases/download/v28.1/Magisk-v28.1.apk" -o magisk.apk
+            unzip -p magisk.apk lib/x86_64/libmagiskboot.so > magiskboot
+            chmod +x magiskboot
+          )
+          cp ~/twrp/device/advan/macha/prebuilt/stock_vendor_boot.img vendor_boot.img
+          cp ~/twrp/out/target/product/macha/recovery.img recovery.img
+          mkdir -p stock rec
+          cd stock && ../magiskboot unpack ../vendor_boot.img
+          cd ../rec && ../magiskboot unpack ../recovery.img
+          cp ../rec/ramdisk.cpio ../stock/ramdisk.cpio
+          cd ../stock && ../magiskboot repack ../vendor_boot.img ~/twrp/out/target/product/macha/vendor_boot_twrp.img
 
       - name: Upload Built vendor_boot.img
         uses: actions/upload-artifact@v4
         with:
           name: TWRP-Advan-Macha-5G-vendor_boot
-          path: ~/twrp/out/target/product/macha/vendor_boot.img
+          path: ~/twrp/out/target/product/macha/vendor_boot_twrp.img

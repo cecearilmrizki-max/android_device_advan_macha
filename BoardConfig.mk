@@ -42,8 +42,6 @@ BOARD_MAIN_SIZE := 9122611200
 BOARD_MAIN_PARTITION_LIST := system vendor product system_ext odm vendor_dlkm odm_dlkm
 
 # Recovery in Vendor Boot
-BOARD_USES_RECOVERY_AS_BOOT := false
-BOARD_MOVE_RECOVERY_RESOURCES_TO_VENDOR_BOOT := true
 TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/recovery.fstab
 TARGET_RECOVERY_PIXEL_FORMAT := RGBX_8888
 TARGET_USERIMAGES_USE_EXT4 := true
@@ -73,3 +71,4 @@ PLATFORM_VERSION := 15
 BUILD_BROKEN_DUP_RULES := true
 
 # Fix vendor symlink conflict in recovery ramdisk
+BOARD_USES_RECOVERY_AS_BOOT := false
