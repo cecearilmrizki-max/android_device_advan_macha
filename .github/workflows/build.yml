@@ -23,7 +23,7 @@ jobs:
       - name: Setup Repo & Git Config
         run: |
           mkdir -p ~/bin
-          curl -sL "https://https://googleapis.com/git-repo-downloads/repo" > ~/bin/repo
+          curl -sL "https://googleapis.com/git-repo-downloads/repo" > ~/bin/repo
           chmod a+x ~/bin/repo
           export PATH=~/bin:$PATH
           git config --global user.name "Builder"
