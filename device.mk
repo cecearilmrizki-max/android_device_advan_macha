@@ -19,8 +19,6 @@ PRODUCT_PACKAGES += \
 
 # Android 14/15 Decryption (Keymint & Gatekeeper)
 PRODUCT_PACKAGES += \
-    android.hardware.gatekeeper@1.0-service \
-    android.hardware.gatekeeper@1.0-impl \
     android.hardware.security.keymint-service.trustonic \
     libkeymint \
     lib_android_keymaster_keymint_utils \
