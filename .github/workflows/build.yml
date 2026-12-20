@@ -36,7 +36,7 @@ jobs:
 
       - name: Build TWRP recovery ramdisk
         run: |
-          set -euo pipefail
+          set -eo pipefail
           cd ~/twrp
           source build/envsetup.sh
           export ALLOW_MISSING_DEPENDENCIES=true
