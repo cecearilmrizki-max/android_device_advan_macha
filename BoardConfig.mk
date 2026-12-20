@@ -72,3 +72,7 @@ VENDOR_SECURITY_PATCH := 2099-12-31
 PLATFORM_VERSION := 15
 
 BUILD_BROKEN_DUP_RULES := true
+
+# Fix vendor symlink conflict in recovery ramdisk
+TARGET_COPY_OUT_VENDOR := system/vendor
+BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD := modules.load.recovery
