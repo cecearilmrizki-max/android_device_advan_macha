@@ -34,52 +34,85 @@ jobs:
         run: |
           git clone "https://github.com/cecearilmrizki-max/android_device_advan_macha.git" ~/twrp/device/advan/macha
 
-      - name: Build Recovery Image
+      - name: Build TWRP recovery ramdisk
         run: |
+          set -euo pipefail
           cd ~/twrp
           source build/envsetup.sh
           export ALLOW_MISSING_DEPENDENCIES=true
           lunch twrp_macha-eng
-          mka recoveryimage -j$(nproc --all)
+          set +e
+          mka bootimage -j$(nproc --all) 2>&1 | tee ~/twrp/recovery-build.log
+          build_status=${PIPESTATUS[0]}
+          set -e
+          if [ "$build_status" -ne 0 ]; then
+            if ! grep -Fq 'could not make way for new symlink: root/vendor' ~/twrp/recovery-build.log ||
+               ! grep -Fq 'rsync error: some files/attrs were not transferred' ~/twrp/recovery-build.log; then
+              exit "$build_status"
+            fi
+            echo "::warning::The known vendor symlink collision interrupted final image packaging; the ramdisk is assembled and validated in the next step."
+          fi
+          test -x out/target/product/macha/recovery/root/system/bin/init
+          test -x out/target/product/macha/recovery/root/system/bin/recovery
 
       - name: Pack Complete TWRP + Kernel Modules into v4 vendor_boot.img
         run: |
           set -euo pipefail
           mkdir -p ~/pack/clean_twrp ~/pack/stock_ramdisk && cd ~/pack
 
-          # 1. Ekstrak ramdisk stok untuk mengambil /lib/modules & first_stage_ramdisk asli
+          # 1. Extract stock early-boot files and kernel modules.
           python3 ~/twrp/system/tools/mkbootimg/unpack_bootimg.py \
             --boot_img ~/twrp/device/advan/macha/prebuilt/stock_vendor_boot.img \
             --out ~/pack/stock_out
           cd ~/pack/stock_ramdisk
-          lz4 -dc ~/pack/stock_out/vendor_ramdisk00 | cpio -idmv 2>/dev/null
+          lz4 -dc ~/pack/stock_out/vendor_ramdisk00 | cpio -id --quiet
 
-          # 2. Salin FULL hasil build TWRP dari recovery/root/ (sekarang terisi lengkap 100%)
-          cp -af ~/twrp/out/target/product/macha/recovery/root/* ~/pack/clean_twrp/
+          # 2. Combine the built TWRP ramdisk with this device's recovery overlay.
+          cp -a ~/twrp/out/target/product/macha/recovery/root/. ~/pack/clean_twrp/
+          cp -a ~/twrp/device/advan/macha/recovery/root/. ~/pack/clean_twrp/
+          install -D -m 0644 \
+            ~/twrp/device/advan/macha/recovery.fstab \
+            ~/pack/clean_twrp/system/etc/recovery.fstab
 
-          # 3. Salin first_stage_ramdisk & seluruh modul kernel asli + focaltech_ft3681_spi.ko
-          cp -af ~/pack/stock_ramdisk/first_stage_ramdisk ~/pack/clean_twrp/ 2>/dev/null || true
+          # 3. Preserve stock first-stage files and make all kernel modules available.
+          mkdir -p ~/pack/clean_twrp/first_stage_ramdisk
+          cp -a ~/pack/stock_ramdisk/first_stage_ramdisk/. \
+            ~/pack/clean_twrp/first_stage_ramdisk/
           mkdir -p ~/pack/clean_twrp/lib/modules
-          cp -af ~/pack/stock_ramdisk/lib/modules/* ~/pack/clean_twrp/lib/modules/ 2>/dev/null || true
+          cp -a ~/pack/stock_ramdisk/lib/modules/. ~/pack/clean_twrp/lib/modules/
           cp -f ~/twrp/device/advan/macha/recovery/root/system/vendor/lib/modules/focaltech_ft3681_spi.ko ~/pack/clean_twrp/lib/modules/
-          echo "focaltech_ft3681_spi.ko" >> ~/pack/clean_twrp/lib/modules/modules.load.recovery
-          echo "focaltech_ft3681_spi.ko" >> ~/pack/clean_twrp/lib/modules/modules.load
+          grep -Fxq focaltech_ft3681_spi.ko ~/pack/clean_twrp/lib/modules/modules.load.recovery ||
+            echo focaltech_ft3681_spi.ko >> ~/pack/clean_twrp/lib/modules/modules.load.recovery
+          grep -Fxq focaltech_ft3681_spi.ko ~/pack/clean_twrp/lib/modules/modules.load ||
+            echo focaltech_ft3681_spi.ko >> ~/pack/clean_twrp/lib/modules/modules.load
 
-          # 4. Pastikan symlink vendor -> /system/vendor dan /init ke TWRP
+          # 4. Point early boot and recovery entry points at the built TWRP binaries.
           rm -rf ~/pack/clean_twrp/vendor ~/pack/clean_twrp/init
           ln -sf /system/vendor ~/pack/clean_twrp/vendor
           ln -sf /system/bin/init ~/pack/clean_twrp/init
           mkdir -p ~/pack/clean_twrp/sbin
           ln -sf /system/bin/recovery ~/pack/clean_twrp/sbin/recovery
 
-          # 5. Pastikan symlink vendor tersedia sebelum dikemas
+          # 5. Reject ramdisks with missing binaries, device overlay, or dangling links.
+          test -x ~/pack/clean_twrp/system/bin/init
+          test -x ~/pack/clean_twrp/system/bin/recovery
+          test -f ~/pack/clean_twrp/system/etc/recovery.fstab
+          test -f ~/pack/clean_twrp/init.recovery.mt6855.rc
+          test -d ~/pack/clean_twrp/system/vendor
           test -L ~/pack/clean_twrp/vendor
           test "$(readlink ~/pack/clean_twrp/vendor)" = /system/vendor
+          test "$(readlink ~/pack/clean_twrp/init)" = /system/bin/init
+          test "$(readlink ~/pack/clean_twrp/sbin/recovery)" = /system/bin/recovery
 
-          # 6. Kemas ulang menjadi vendor_ramdisk_twrp.lz4
+          # 6. Pack and verify the recovery ramdisk.
           cd ~/pack/clean_twrp
           find . | cpio -o -H newc | lz4 -l -12 --favor-decSpeed > ~/pack/vendor_ramdisk_twrp.lz4
           test -s ~/pack/vendor_ramdisk_twrp.lz4
+          lz4 -dc ~/pack/vendor_ramdisk_twrp.lz4 | cpio -t --quiet > ~/pack/ramdisk-files.txt
+          grep -Fxq system/bin/init ~/pack/ramdisk-files.txt
+          grep -Fxq system/bin/recovery ~/pack/ramdisk-files.txt
+          grep -Fxq system/etc/recovery.fstab ~/pack/ramdisk-files.txt
+          grep -Fxq init.recovery.mt6855.rc ~/pack/ramdisk-files.txt
 
           # 7. Bungkus menjadi vendor_boot.img v4 resmi + AVB Hash Footer
           python3 ~/twrp/system/tools/mkbootimg/mkbootimg.py \
