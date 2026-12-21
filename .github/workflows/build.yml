@@ -60,45 +60,58 @@ jobs:
           set -euo pipefail
           mkdir -p ~/pack/clean_twrp ~/pack/stock_ramdisk && cd ~/pack
 
-          # 1. Extract stock early-boot files and kernel modules.
+          # 1. Extract the stock platform ramdisk and its metadata.
           python3 ~/twrp/system/tools/mkbootimg/unpack_bootimg.py \
             --boot_img ~/twrp/device/advan/macha/prebuilt/stock_vendor_boot.img \
             --out ~/pack/stock_out
           cd ~/pack/stock_ramdisk
           lz4 -dc ~/pack/stock_out/vendor_ramdisk00 | cpio -id --quiet
 
-          # 2. Combine the built TWRP ramdisk with this device's recovery overlay.
+          # 2. Build a separate recovery ramdisk; keep stock platform files in their own fragment.
           cp -a ~/twrp/out/target/product/macha/recovery/root/. ~/pack/clean_twrp/
           cp -a ~/twrp/device/advan/macha/recovery/root/. ~/pack/clean_twrp/
           install -D -m 0644 \
             ~/twrp/device/advan/macha/recovery.fstab \
             ~/pack/clean_twrp/system/etc/recovery.fstab
 
-          # 3. Preserve stock first-stage files and make all kernel modules available.
-          mkdir -p ~/pack/clean_twrp/first_stage_ramdisk
-          cp -a ~/pack/stock_ramdisk/first_stage_ramdisk/. \
-            ~/pack/clean_twrp/first_stage_ramdisk/
+          # 3. Reuse platform modules and add only recovery-specific modules.
           mkdir -p ~/pack/clean_twrp/lib/modules
-          cp -a ~/pack/stock_ramdisk/lib/modules/. ~/pack/clean_twrp/lib/modules/
-          cp -f ~/twrp/device/advan/macha/recovery/root/system/vendor/lib/modules/focaltech_ft3681_spi.ko ~/pack/clean_twrp/lib/modules/
-          grep -Fxq focaltech_ft3681_spi.ko ~/pack/clean_twrp/lib/modules/modules.load.recovery ||
-            echo focaltech_ft3681_spi.ko >> ~/pack/clean_twrp/lib/modules/modules.load.recovery
-          grep -Fxq focaltech_ft3681_spi.ko ~/pack/clean_twrp/lib/modules/modules.load ||
-            echo focaltech_ft3681_spi.ko >> ~/pack/clean_twrp/lib/modules/modules.load
-
-          # 4. Point early boot and recovery entry points at the built TWRP binaries.
+          cp -a ~/pack/stock_ramdisk/lib/modules/modules.load \
+            ~/pack/stock_ramdisk/lib/modules/modules.load.recovery \
+            ~/pack/clean_twrp/lib/modules/
+          for module in ~/twrp/device/advan/macha/recovery/root/system/vendor/lib/modules/*.ko; do
+            module_name=$(basename "$module")
+            if [ ! -f "$HOME/pack/stock_ramdisk/lib/modules/$module_name" ]; then
+              cp -f "$module" ~/pack/clean_twrp/lib/modules/
+              grep -Fxq "$module_name" ~/pack/clean_twrp/lib/modules/modules.load ||
+                echo "$module_name" >> ~/pack/clean_twrp/lib/modules/modules.load
+              grep -Fxq "$module_name" ~/pack/clean_twrp/lib/modules/modules.load.recovery ||
+                echo "$module_name" >> ~/pack/clean_twrp/lib/modules/modules.load.recovery
+            fi
+          done
+          # 4. Point recovery module lookups and entry points at their runtime paths.
+          rm -rf ~/pack/clean_twrp/system/vendor/lib/modules
+          ln -s /lib/modules ~/pack/clean_twrp/system/vendor/lib/modules
           rm -rf ~/pack/clean_twrp/vendor ~/pack/clean_twrp/init
           ln -sf /system/vendor ~/pack/clean_twrp/vendor
           ln -sf /system/bin/init ~/pack/clean_twrp/init
           mkdir -p ~/pack/clean_twrp/sbin
           ln -sf /system/bin/recovery ~/pack/clean_twrp/sbin/recovery
 
-          # 5. Reject ramdisks with missing binaries, device overlay, or dangling links.
+          # 5. Reject recovery ramdisks with missing binaries, overlay, or dangling links.
           test -x ~/pack/clean_twrp/system/bin/init
           test -x ~/pack/clean_twrp/system/bin/recovery
           test -f ~/pack/clean_twrp/system/etc/recovery.fstab
           test -f ~/pack/clean_twrp/init.recovery.mt6855.rc
-          test -d ~/pack/clean_twrp/system/vendor
+          test -L ~/pack/clean_twrp/system/vendor/lib/modules
+          test "$(readlink ~/pack/clean_twrp/system/vendor/lib/modules)" = /lib/modules
+          test -f ~/pack/clean_twrp/lib/modules/focaltech_ft3681_spi.ko
+          while IFS= read -r module_name; do
+            if [ ! -f "$HOME/pack/clean_twrp/lib/modules/$module_name" ]; then
+              test -f "$HOME/pack/stock_ramdisk/lib/modules/$module_name"
+            fi
+          done < <(sed -n 's|^[[:space:]]*insmod /system/vendor/lib/modules/||p' \
+            ~/pack/clean_twrp/init.recovery.mt6855.rc)
           test -L ~/pack/clean_twrp/vendor
           test "$(readlink ~/pack/clean_twrp/vendor)" = /system/vendor
           test "$(readlink ~/pack/clean_twrp/init)" = /system/bin/init
@@ -114,7 +127,7 @@ jobs:
           grep -Fxq system/etc/recovery.fstab ~/pack/ramdisk-files.txt
           grep -Fxq init.recovery.mt6855.rc ~/pack/ramdisk-files.txt
 
-          # 7. Bungkus menjadi vendor_boot.img v4 resmi + AVB Hash Footer
+          # 7. Keep stock as the platform fragment and add TWRP only for recovery boots.
           python3 ~/twrp/system/tools/mkbootimg/mkbootimg.py \
             --header_version 4 \
             --pagesize 0x00001000 \
@@ -123,13 +136,35 @@ jobs:
             --ramdisk_offset 0x26f00000 \
             --tags_offset 0x07c80000 \
             --dtb_offset 0x07c80000 \
-            --dtb ~/twrp/device/advan/macha/prebuilt/dtb.img \
+            --dtb ~/pack/stock_out/dtb \
             --vendor_cmdline "bootopt=64S3,32N2,64N2" \
-            --ramdisk_type 1 \
+            --ramdisk_type platform \
             --ramdisk_name "" \
+            --vendor_ramdisk_fragment ~/pack/stock_out/vendor_ramdisk00 \
+            --ramdisk_type recovery \
+            --ramdisk_name twrp \
             --vendor_ramdisk_fragment ~/pack/vendor_ramdisk_twrp.lz4 \
             --vendor_boot ~/twrp/out/target/product/macha/vendor_boot_twrp.img
 
+          # 8. Verify the output has both fragment types and preserves the stock platform ramdisk.
+          python3 ~/twrp/system/tools/mkbootimg/unpack_bootimg.py \
+            --boot_img ~/twrp/out/target/product/macha/vendor_boot_twrp.img \
+            --out ~/pack/verify_out \
+            --format=info | tee ~/pack/vendor_boot_info.txt
+          grep -Fq 'type: 0x1' ~/pack/vendor_boot_info.txt
+          grep -Fq 'type: 0x2' ~/pack/vendor_boot_info.txt
+          cmp ~/pack/stock_out/vendor_ramdisk00 ~/pack/verify_out/vendor_ramdisk00
+          lz4 -t ~/pack/verify_out/vendor_ramdisk00
+          lz4 -t ~/pack/verify_out/vendor_ramdisk01
+          lz4 -dc ~/pack/verify_out/vendor_ramdisk00 | cpio -t --quiet > ~/pack/platform-files.txt
+          grep -Fxq system/bin/init ~/pack/platform-files.txt
+          grep -Fxq first_stage_ramdisk/fstab.mt6855 ~/pack/platform-files.txt
+          lz4 -dc ~/pack/verify_out/vendor_ramdisk01 | cpio -t --quiet > ~/pack/recovery-files.txt
+          grep -Fxq system/bin/init ~/pack/recovery-files.txt
+          grep -Fxq system/bin/recovery ~/pack/recovery-files.txt
+          grep -Fxq system/etc/recovery.fstab ~/pack/recovery-files.txt
+
+          # 9. Add the AVB hash footer and enforce the partition size.
           python3 ~/twrp/external/avb/avbtool.py add_hash_footer \
             --image ~/twrp/out/target/product/macha/vendor_boot_twrp.img \
             --partition_name vendor_boot \

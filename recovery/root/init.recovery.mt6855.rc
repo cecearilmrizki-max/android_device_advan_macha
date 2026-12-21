@@ -18,7 +18,6 @@ on early-init
     insmod /system/vendor/lib/modules/oled_driver.ko
     insmod /system/vendor/lib/modules/focaltech_ft3681_spi.ko
     insmod /system/vendor/lib/modules/mcDrvModule.ko
-    insmod /system/vendor/lib/modules/gz_trusty_mod.ko
     insmod /system/vendor/lib/modules/rpmb-mtk.ko
     insmod /system/vendor/lib/modules/mtk-kpd.ko
     insmod /system/vendor/lib/modules/mtk-pmic-keys.ko
